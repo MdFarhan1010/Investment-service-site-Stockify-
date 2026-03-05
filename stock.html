@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stockify — Invest with Confidence</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'stock-green': '#16a34a',
+            'stock-red': '#dc2626',
+            'stock-blue': '#2563eb',
+            'card-bg': '#f9fafb',
+            'sidebar-bg': '#e0e7ff'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background: #f5f7fa;
+    }
+    .header-bg {
+      background: linear-gradient(90deg, #121823 0%, #95b6b7 100%);
+      box-shadow: 0 4px 10px rgba(60,110,240,0.12);
+    }
+    .sidebar {
+      background: linear-gradient(135deg, #e0e7ff 0%, #f1f5f9 100%);
+      height: calc(100vh - 4rem);
+      overflow-y: auto;
+      border-right: 1px solid #c7d2fe;
+      padding: 1.5rem;
+    }
+    .company-list-item {
+      cursor: pointer;
+      transition: all 0.2s;
+      border-radius: 0.5rem;
+      color: #222f43;
+    }
+    .company-list-item:hover {
+      background-color: #e0e7ff;
+      border-left: 4px solid #2563eb;
+    }
+    .company-list-item.active {
+      background-color: #c7d2fe;
+      border-left: 4px solid #2563eb;
+    }
+    .card {
+      background: #f9fafb;
+      border-radius: 1rem;
+      border: 1px solid #e5e7eb;
+      box-shadow: 0 2px 10px rgba(31,41,55,0.04);
+    }
+    .tradingview-widget-container {
+      background: #f1f5f9;
+      border-radius: 1rem;
+      border: 1px solid #cbd5e1;
+      padding: 1.5rem;
+      margin-top: 2rem;
+    }
+    .rupee-sign::before { content: "₹"; }
+    .trade-modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.2);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .trade-form {
+      background: #fff;
+      border-radius: 1rem;
+      padding: 2rem;
+      width: 90%;
+      max-width: 500px;
+      border: 1px solid #dbeafe;
+      box-shadow: 0 10px 32px rgba(60,110,240,0.09);
+    }
+    .form-input {
+      width: 100%;
+      padding: 0.75rem;
+      background: #f1f5f9;
+      border: 1px solid #d1d5db;
+      border-radius: 0.5rem;
+      color: #222f43;
+      margin-top: 0.25rem;
+      margin-bottom: 1.2rem;
+      font-size: 1rem;
+    }
+    .form-input:focus {
+      outline: 2px solid #2563eb;
+      background: #e0e7ff;
+      border-color: #2563eb;
+    }
+    .btn-trade {
+      width: 100%;
+      padding: 0.8rem 0;
+      border-radius: 0.5rem;
+      font-weight: bold;
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+      margin-bottom: 0.9rem;
+    }
+    .btn-buy {
+      background-color: #16a34a;
+      color: white;
+    }
+    .btn-buy:hover {
+      background-color: #059669;
+    }
+    .btn-sell {
+      background-color: #dc2626;
+      color: white;
+    }
+    .btn-sell:hover {
+      background-color: #b91c1c;
+    }
+    .btn-checkout {
+      background-color: #2563eb;
+      color: white;
+    }
+    .btn-checkout:hover {
+      background-color: #1d4ed8;
+    }
+    .btn-payment {
+      background-color: #0ea5e9;
+      color: white;
+    }
+    .btn-payment:hover {
+      background-color: #0369a1;
+    }
+    .watchlist-icon { margin-right:0.35rem; cursor:pointer; transition: color 0.2s; }
+    input:disabled, select:disabled { cursor: not-allowed; opacity: 0.7; }
+    .toast {
+      position: fixed;
+      bottom: 2rem; right: 2rem;
+      z-index: 200;
+      background: #38bdf8;
+      color: #222f43;
+      padding: 1rem 2rem;
+      border-radius: .6rem;
+      box-shadow: 0 4px 32px rgba(31,41,55,0.12);
+      font-weight: bold;
+      display: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-[#222f43] min-h-screen">
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+  <!-- Header -->
+  <header class="header-bg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          <i class="fas fa-chart-line text-[#0ea5e9] text-2xl"></i>
+          <h1 class="text-2xl font-bold bg-gradient-to-r from-blue-600 via-teal-400 to-teal-500 bg-clip-text text-transparent">
+            Stockify — Invest with Confidence
+          </h1>
+        </div>
+        <div class="flex items-center space-x-2 text-sm text-gray-600 font-medium">
+          <i class="fas fa-exclamation-triangle"></i>
+          <span>Real-time data via TradingView</span>
+        </div>
+      </div>
+    </div>
+  </header>
+  <div class="flex">
+    <!-- Sidebar -->
+    <div class="w-72 sidebar">
+      <h2 class="text-xl font-semibold mb-4 text-blue-700">Top Companies</h2>
+      <input type="text" id="companySearch" class="form-input mb-4" placeholder="Search company...">
+      <div class="space-y-3" id="companyList">
+        <div class="company-list-item p-3 active" data-symbol="RELIANCE" data-name="RELIANCE" data-sector="Energy" data-ceo="Mukesh Ambani">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="RELIANCE"></i>RELIANCE
+            </span>
+            <span class="text-stock-green">+1.2%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="TCS" data-name="Tata Consultancy Services" data-sector="IT Services" data-ceo="Rajesh Gopinathan">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="TCS"></i>Tata Consultancy
+            </span>
+            <span class="text-stock-red">-0.4%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="HDFCBANK" data-name="HDFC Bank" data-sector="Banking" data-ceo="Sashidhar Jagdishan">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="HDFCBANK"></i>HDFC Bank
+            </span>
+            <span class="text-stock-green">+0.7%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="INFY" data-name="Infosys" data-sector="IT Services" data-ceo="Salil Parekh">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="INFY"></i>Infosys
+            </span>
+            <span class="text-stock-red">-0.3%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="ICICIBANK" data-name="ICICI Bank" data-sector="Banking" data-ceo="Sandip Bakhai">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="ICICIBANK"></i>ICICI Bank
+            </span>
+            <span class="text-stock-green">+1.8%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="BAJFINANCE" data-name="Bajaj Finance" data-sector="Financial Services" data-ceo="Sanjeev Jain">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="BAJFINANCE"></i>Bajaj Finance
+            </span>
+            <span class="text-stock-red">-0.9%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="ITC" data-name="ITC Limited" data-sector="FMCG" data-ceo="Sanjiv Puri">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="ITC"></i>ITC Limited
+            </span>
+            <span class="text-stock-green">+0.5%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="AXISBANK" data-name="Axis Bank" data-sector="Banking" data-ceo="Amitabh Chaudhry">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="AXISBANK"></i>Axis Bank
+            </span>
+            <span class="text-stock-green">+1.1%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="SBIN" data-name="State Bank of India" data-sector="Banking" data-ceo="Dinesh Kumar Khara">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="SBIN"></i>SBI
+            </span>
+            <span class="text-stock-green">+0.8%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="LT" data-name="Larsen & Toubro" data-sector="Engineering" data-ceo="S.N. Subrahmanyan">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="LT"></i>L&T
+            </span>
+            <span class="text-stock-red">-0.6%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="ASIANPAINT" data-name="Asian Paints" data-sector="Consumer Goods" data-ceo="Amit Syngle">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="ASIANPAINT"></i>Asian Paints
+            </span>
+            <span class="text-stock-green">+1.3%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="MARUTI" data-name="Maruti Suzuki" data-sector="Automobile" data-ceo="Kenichi Ayukawa">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="MARUTI"></i>Maruti
+            </span>
+            <span class="text-stock-red">-0.2%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="SUNPHARMA" data-name="Sun Pharmaceutical" data-sector="Pharmaceuticals" data-ceo="Dilip Shanghvi">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="SUNPHARMA"></i>Sun Pharma
+            </span>
+            <span class="text-stock-green">+0.9%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="TITAN" data-name="Titan Company" data-sector="Consumer Goods" data-ceo="Bharat D. Nath">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="TITAN"></i>Titan
+            </span>
+            <span class="text-stock-green">+1.4%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="ONGC" data-name="Oil & Natural Gas Corp" data-sector="Energy" data-ceo="A.K. Gupta">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="ONGC"></i>ONGC
+            </span>
+            <span class="text-stock-red">-0.5%</span>
+          </div>
+        </div>
+        <div class="company-list-item p-3" data-symbol="POWERGRID" data-name="Power Grid Corp" data-sector="Utilities" data-ceo="Manoj Joshi">
+          <div class="flex items-center justify-between">
+            <span>
+              <i class="fa-regular fa-star watchlist-icon" data-symbol="POWERGRID"></i>Power Grid
+            </span>
+            <span class="text-stock-green">+0.6%</span>
+          </div>
+        </div>
+      </div>
+      <div class="mt-8">
+        <a href="portfolio.html" class="company-list-item p-3">
+          <div class="flex items-center justify-between">
+            <span>My Portfolio</span>
+            <i class="fas fa-wallet"></i>
+          </div>
+        </a>
+        <a href="wallet.html" class="company-list-item p-3 mt-2">
+          <div class="flex items-center justify-between">
+            <span>Wallet</span>
+            <i class="fas fa-money-bill-wave"></i>
+          </div>
+        </a>
+      </div>
+    </div>
+    <!-- Main Content -->
+    <div class="flex-1">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Stock Info Card -->
+        <div class="card p-6 mb-8">
+          <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2 class="text-2xl font-bold" id="stockName">RELIANCE</h2>
+              <p class="text-gray-500" id="stockSymbol">NSE: RELIANCE</p>
+              <p class="text-gray-400 mt-1" id="stockSector">Energy</p>
+            </div>
+            <div class="mt-4 lg:mt-0 text-right">
+              <div class="flex items-center justify-end space-x-4">
+                <div class="text-right">
+                  <div class="text-3xl font-bold rupee-sign" id="stockPrice">2,785.60</div>
+                  <div class="flex items-center justify-end mt-1 text-stock-green" id="stockChange">
+                    <i class="fas fa-arrow-up mr-1"></i>
+                    <span>+32.40 (+1.18%)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mt-4 pt-4 border-t border-blue-200">
+            <p class="text-gray-400"><span class="font-semibold">CEO:</span> <span id="stockCEO">Mukesh Ambani</span></p>
+          </div>
+        </div>
+        <!-- TradingView Chart -->
+        <div class="tradingview-widget-container mb-8">
+          <div id="tradingview_a1b2c"></div>
+        </div>
+        <!-- Trading Controls -->
+        <div class="card p-6 mb-8">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between">
+            <div class="mb-4 md:mb-0">
+              <h3 class="text-lg font-semibold mb-2">Trading Actions</h3>
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <p class="text-sm text-gray-500">Buy Price</p>
+                  <p class="text-xl font-bold text-stock-green rupee-sign" id="buyPrice">2,786.00</p>
+                </div>
+                <div>
+                  <p class="text-sm text-gray-500">Sell Price</p>
+                  <p class="text-xl font-bold text-stock-red rupee-sign" id="sellPrice">2,785.20</p>
+                </div>
+              </div>
+            </div>
+            <div class="flex space-x-4">
+              <button id="buyBtn" class="btn-trade btn-buy">
+                <i class="fas fa-arrow-up mr-2"></i>Buy
+              </button>
+              <button id="sellBtn" class="btn-trade btn-sell">
+                <i class="fas fa-arrow-down mr-2"></i>Sell
+              </button>
+            </div>
+          </div>
+        </div>
+        <!-- Key Metrics -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
+          <div class="card p-6">
+            <h3 class="text-lg font-semibold mb-3">Key Metrics</h3>
+            <div class="space-y-2">
+              <div class="flex justify-between">
+                <span class="text-gray-400">Open</span>
+                <span class="rupee-sign" id="stockOpen">2,753.20</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-400">High</span>
+                <span class="rupee-sign" id="stockHigh">2,795.40</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-400">Low</span>
+                <span class="rupee-sign" id="stockLow">2,748.10</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-400">Volume</span>
+                <span id="stockVolume">3.2M</span>
+              </div>
+            </div>
+          </div>
+          <div class="card p-6">
+            <h3 class="text-lg font-semibold mb-3">Market Status</h3>
+            <div class="space-y-2">
+              <div class="flex justify-between">
+                <span class="text-gray-400">Market</span>
+                <span class="text-stock-green font-bold">Open</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-400">Exchange</span>
+                <span>NSE</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-400">Last Update</span>
+                <span id="lastUpdate">Just now</span>
+              </div>
+            </div>
+          </div>
+          <div class="card p-6">
+            <h3 class="text-lg font-semibold mb-3">Performance</h3>
+            <div class="space-y-2">
+              <div class="flex justify-between">
+                <span class="text-gray-400">1D</span>
+                <span class="text-stock-green">+1.18%</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-400">1W</span>
+                <span class="text-stock-green">+2.45%</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-400">1M</span>
+                <span class="text-stock-red">-1.83%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Trade Modal -->
+        <div id="tradeModal" class="trade-modal">
+          <div class="trade-form">
+            <h2 class="text-2xl font-bold mb-6 text-center" id="tradeTitle">Buy RELIANCE</h2>
+            <div>
+              <label class="block font-medium mb-1">Quantity</label>
+              <input type="number" id="quantity" class="form-input" min="1" value="10">
+              <label class="block font-medium mb-1">Order Type</label>
+              <select id="orderType" class="form-input">
+                <option value="market">Market Order</option>
+                <option value="limit">Limit Order</option>
+                <option value="stop">Stop Loss Order</option>
+              </select>
+              <label class="block font-medium mb-1">Transaction Type</label>
+              <select id="transactionType" class="form-input">
+                <option value="intraday">Intraday</option>
+                <option value="delivery">Delivery</option>
+              </select>
+              <label class="block font-medium mb-1">Price</label>
+              <input type="text" id="orderPrice" class="form-input" value="2,786.00" readonly>
+              <label class="block font-medium mb-1">Estimated Cost</label>
+              <input type="text" id="estimatedCost" class="form-input" value="₹27,860.00" readonly>
+              <button id="placeOrderBtn" class="btn-trade btn-buy">Place Order</button>
+              <button id="closeModalBtn" class="btn-trade btn-sell">Cancel</button>
+            </div>
+          </div>
+        </div>
+        <!-- Checkout Modal -->
+        <div id="checkoutModal" class="trade-modal">
+          <div class="trade-form">
+            <h2 class="text-2xl font-bold mb-6 text-center">Checkout</h2>
+            <div class="mb-4 p-4" style="background:#f1f5f9; border-radius:0.6rem;">
+              <div class="flex justify-between mb-2">
+                <span id="orderDetails">RELIANCE (10 shares)</span>
+                <span id="orderCost">₹27,860.00</span>
+              </div>
+              <div class="flex justify-between mb-2">
+                <span>Brokerage</span>
+                <span>₹10.00</span>
+              </div>
+              <div class="flex justify-between mb-2">
+                <span>STT (0.025%)</span>
+                <span>₹6.97</span>
+              </div>
+              <div class="flex justify-between mb-2">
+                <span>Transaction Charges</span>
+                <span>₹2.79</span>
+              </div>
+              <div class="flex justify-between mb-2">
+                <span>SEBI Charges</span>
+                <span>₹0.28</span>
+              </div>
+              <div class="flex justify-between mt-4 pt-4 border-t border-slate-300">
+                <span class="font-bold">Total Amount</span>
+                <span class="font-bold" id="totalAmount">₹27,880.04</span>
+              </div>
+            </div>
+            <button id="proceedToPaymentBtn" class="btn-trade btn-checkout">Proceed to Payment</button>
+            <button id="backToTradeBtn" class="btn-trade btn-sell">Back to Trade</button>
+          </div>
+        </div>
+        <!-- Payment Modal -->
+        <div id="paymentModal" class="trade-modal">
+          <div class="trade-form">
+            <h2 class="text-2xl font-bold mb-6 text-center">Payment</h2>
+            <div>
+              <label class="block font-medium mb-1">Payment Method</label>
+              <select id="paymentMethod" class="form-input">
+                <option value="upi">UPI</option>
+                <option value="netbanking">Net Banking</option>
+                <option value="debit">Debit Card</option>
+                <option value="credit">Credit Card</option>
+              </select>
+              <div id="paymentDetails">
+                <div id="upiSection">
+                  <label class="block font-medium mb-1">UPI ID</label>
+                  <input type="text" class="form-input" placeholder="yourname@upi">
+                </div>
+              </div>
+              <button id="payNowBtn" class="btn-trade btn-payment">Pay Now</button>
+              <button id="backToCheckoutBtn" class="btn-trade btn-sell">Back to Checkout</button>
+            </div>
+          </div>
+        </div>
+        <script>
+          // --- Stock Data ---
+          const stockData = {
+            RELIANCE: { name: "RELIANCE", price: 2785.60, change: 32.40, changePercent: 1.18, open: 2753.20, high: 2795.40, low: 2748.10, volume: "3.2M", sector: "Energy", ceo: "Mukesh Ambani" },
+            TCS: { name: "Tata Consultancy Services", price: 3850.25, change: -15.30, changePercent: -0.40, open: 3865.55, high: 3872.10, low: 3842.80, volume: "2.1M", sector: "IT Services", ceo: "Rajesh Gopinathan" },
+            HDFCBANK: { name: "HDFC Bank", price: 1645.75, change: 11.45, changePercent: 0.70, open: 1634.30, high: 1652.40, low: 1630.15, volume: "1.9M", sector: "Banking", ceo: "Sashidhar Jagdishan" },
+            INFY: { name: "Infosys", price: 1520.45, change: -4.55, changePercent: -0.30, open: 1525.00, high: 1532.80, low: 1518.20, volume: "1.7M", sector: "IT Services", ceo: "Salil Parekh" },
+            ICICIBANK: { name: "ICICI Bank", price: 1025.30, change: 18.25, changePercent: 1.81, open: 1007.05, high: 1028.75, low: 1005.40, volume: "2.5M", sector: "Banking", ceo: "Sandip Bakhai" },
+            BAJFINANCE: { name: "Bajaj Finance", price: 7245.80, change: -65.20, changePercent: -0.89, open: 7311.00, high: 7325.45, low: 7235.20, volume: "0.8M", sector: "Financial Services", ceo: "Sanjeev Jain" },
+            ITC: { name: "ITC Limited", price: 458.25, change: 2.30, changePercent: 0.50, open: 455.95, high: 460.80, low: 454.60, volume: "4.2M", sector: "FMCG", ceo: "Sanjiv Puri" },
+            AXISBANK: { name: "Axis Bank", price: 1125.40, change: 12.35, changePercent: 1.11, open: 1113.05, high: 1128.75, low: 1110.20, volume: "1.8M", sector: "Banking", ceo: "Amitabh Chaudhry" },
+            SBIN: { name: "State Bank of India", price: 520.45, change: 4.15, changePercent: 0.80, open: 516.30, high: 522.10, low: 515.80, volume: "5.1M", sector: "Banking", ceo: "Dinesh Kumar Khara" },
+            LT: { name: "Larsen & Toubro", price: 2185.70, change: -12.30, changePercent: -0.56, open: 2198.00, high: 2205.50, low: 2180.20, volume: "0.9M", sector: "Engineering", ceo: "S.N. Subrahmanyan" },
+            ASIANPAINT: { name: "Asian Paints", price: 2850.30, change: 39.20, changePercent: 1.40, open: 2811.10, high: 2855.40, low: 2805.70, volume: "0.4M", sector: "Consumer Goods", ceo: "Amit Syngle" },
+            MARUTI: { name: "Maruti Suzuki", price: 8250.20, change: -16.50, changePercent: -0.20, open: 8266.70, high: 8285.00, low: 8230.10, volume: "0.6M", sector: "Automobile", ceo: "Kenichi Ayukawa" },
+            SUNPHARMA: { name: "Sun Pharmaceutical", price: 985.60, change: 8.75, changePercent: 0.90, open: 976.85, high: 990.20, low: 972.40, volume: "1.2M", sector: "Pharmaceuticals", ceo: "Dilip Shanghvi" },
+            TITAN: { name: "Titan Company", price: 3250.40, change: 44.80, changePercent: 1.40, open: 3205.60, high: 3260.80, low: 3200.20, volume: "0.3M", sector: "Consumer Goods", ceo: "Bharat D. Nath" },
+            ONGC: { name: "Oil & Natural Gas Corp", price: 152.75, change: -0.75, changePercent: -0.49, open: 153.50, high: 154.20, low: 151.80, volume: "8.5M", sector: "Energy", ceo: "A.K. Gupta" },
+            POWERGRID: { name: "Power Grid Corp", price: 220.30, change: 1.32, changePercent: 0.60, open: 218.98, high: 221.50, low: 218.20, volume: "3.2M", sector: "Utilities", ceo: "Manoj Joshi" }
+          };
+          let currentSymbol = "RELIANCE";
+          let currentTradeType = "buy";
+          // TradingView Chart Loader
+          function loadTradingView(symbol) {
+            document.getElementById('tradingview_a1b2c').innerHTML = '';
+            const tvScript = document.createElement('script');
+            tvScript.src = 'https://s3.tradingview.com/tv.js';
+            tvScript.onload = function() {
+              new TradingView.widget({
+                "width": "100%",
+                "height": 350,
+                "symbol": "NSE:" + symbol,
+                "interval": "30",
+                "timezone": "Asia/Kolkata",
+                "theme": "light",
+                "style": "1",
+                "locale": "en",
+                "toolbar_bg": "#f1f5f9",
+                "hide_top_toolbar": false,
+                "enable_publishing": false,
+                "withdateranges": true,
+                "container_id": "tradingview_a1b2c"
+              });
+            };
+            document.body.appendChild(tvScript);
+          }
+          // Update stock info display
+          function updateStockInfo(symbol) {
+            const stock = stockData[symbol];
+            document.getElementById('stockName').textContent = stock.name;
+            document.getElementById('stockSymbol').textContent = `NSE: ${symbol}`;
+            document.getElementById('stockSector').textContent = stock.sector;
+            document.getElementById('stockCEO').textContent = stock.ceo;
+            document.getElementById('stockPrice').textContent = stock.price.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+            document.getElementById('stockOpen').textContent = stock.open.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+            document.getElementById('stockHigh').textContent = stock.high.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+            document.getElementById('stockLow').textContent = stock.low.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+            document.getElementById('stockVolume').textContent = stock.volume;
+            document.getElementById('lastUpdate').textContent = 'Just now';
+            const buyPrice = (stock.price + 0.40).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+            const sellPrice = (stock.price - 0.40).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+            document.getElementById('buyPrice').textContent = buyPrice;
+            document.getElementById('sellPrice').textContent = sellPrice;
+            const changeElement = document.getElementById('stockChange');
+            if (stock.change >= 0) {
+              changeElement.className = 'flex items-center justify-end mt-1 text-stock-green';
+              changeElement.innerHTML = `<i class="fas fa-arrow-up mr-1"></i><span>+${stock.change.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (+${stock.changePercent.toFixed(2)}%)</span>`;
+            } else {
+              changeElement.className = 'flex items-center justify-end mt-1 text-stock-red';
+              changeElement.innerHTML = `<i class="fas fa-arrow-down mr-1"></i><span>${stock.change.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (${stock.changePercent.toFixed(2)}%)</span>`;
+            }
+            loadTradingView(symbol);
+          }
+          // Sidebar click handlers
+          document.querySelectorAll('.company-list-item').forEach(item => {
+            item.addEventListener('click', function(event) {
+              if(event.target.classList.contains('watchlist-icon')) return;
+              document.querySelectorAll('.company-list-item').forEach(el => el.classList.remove('active'));
+              this.classList.add('active');
+              const symbol = this.dataset.symbol;
+              currentSymbol = symbol;
+              updateStockInfo(symbol);
+            });
+          });
+          document.getElementById('companySearch').addEventListener('input', function() {
+            const search = this.value.toLowerCase();
+            document.querySelectorAll('.company-list-item').forEach(item => {
+              const symbol = item.dataset.symbol.toLowerCase();
+              const name = item.dataset.name.toLowerCase();
+              if (symbol.includes(search) || name.includes(search)) {
+                item.style.display = '';
+              } else {
+                item.style.display = 'none';
+              }
+            });
+          });
+          function updateWatchlistUI() {
+            const watchlist = JSON.parse(localStorage.getItem('watchlist')) || [];
+            document.querySelectorAll('.watchlist-icon').forEach(icon => {
+              if (watchlist.includes(icon.dataset.symbol)) {
+                icon.classList.remove('fa-regular');
+                icon.classList.add('fa-solid', 'text-yellow-400');
+              } else {
+                icon.classList.remove('fa-solid', 'text-yellow-400');
+                icon.classList.add('fa-regular');
+              }
+            });
+          }
+          document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('watchlist-icon')) {
+              const symbol = e.target.dataset.symbol;
+              let watchlist = JSON.parse(localStorage.getItem('watchlist')) || [];
+              if (watchlist.includes(symbol)) {
+                watchlist = watchlist.filter(s => s !== symbol);
+              } else {
+                watchlist.push(symbol);
+              }
+              localStorage.setItem('watchlist', JSON.stringify(watchlist));
+              updateWatchlistUI();
+            }
+          });
+          updateWatchlistUI();
+          function showToast(msg, color='#38bdf8') {
+            const toast = document.getElementById('toast');
+            toast.style.background = color;
+            toast.textContent = msg;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 2200);
+          }
+          function openTradeModal(type) {
+            currentTradeType = type;
+            document.getElementById('tradeTitle').textContent = `${type.charAt(0).toUpperCase() + type.slice(1)} ${currentSymbol}`;
+            document.getElementById('orderPrice').value = type === 'buy' ?
+              parseFloat(stockData[currentSymbol].price + 0.40).toLocaleString('en-IN', { maximumFractionDigits: 2 }) :
+              parseFloat(stockData[currentSymbol].price - 0.40).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+            updateEstimatedCost();
+            document.getElementById('tradeModal').style.display = 'flex';
+          }
+          function updateEstimatedCost() {
+            const quantity = parseInt(document.getElementById('quantity').value) || 0;
+            const price = parseFloat(document.getElementById('orderPrice').value.replace(/,/g, '')) || 0;
+            const cost = (quantity * price).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+            document.getElementById('estimatedCost').value = `₹${cost}`;
+          }
+          document.getElementById('buyBtn').addEventListener('click', () => openTradeModal('buy'));
+          document.getElementById('sellBtn').addEventListener('click', () => openTradeModal('sell'));
+          document.getElementById('quantity').addEventListener('input', updateEstimatedCost);
+          document.getElementById('orderPrice').addEventListener('input', updateEstimatedCost);
+          document.getElementById('placeOrderBtn').addEventListener('click', () => {
+            document.getElementById('tradeModal').style.display = 'none';
+            document.getElementById('checkoutModal').style.display = 'flex';
+            const quantity = parseInt(document.getElementById('quantity').value);
+            const price = parseFloat(document.getElementById('orderPrice').value.replace(/,/g, ''));
+            const symbol = currentSymbol;
+            const type = currentTradeType;
+            document.getElementById('orderDetails').textContent = `${symbol} (${quantity} shares)`;
+            document.getElementById('orderCost').textContent = `₹${(quantity * price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+            const brokerage = 10.00;
+            const stt = (quantity * price) * 0.00025;
+            const transactionCharges = 2.79;
+            const sebiCharges = 0.28;
+            const total = (quantity * price) + brokerage + stt + transactionCharges + sebiCharges;
+            document.getElementById('totalAmount').textContent = `₹${total.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+          });
+          document.getElementById('closeModalBtn').addEventListener('click', () => {
+            document.getElementById('tradeModal').style.display = 'none';
+          });
+          document.getElementById('proceedToPaymentBtn').addEventListener('click', () => {
+            document.getElementById('checkoutModal').style.display = 'none';
+            document.getElementById('paymentModal').style.display = 'flex';
+          });
+          document.getElementById('backToTradeBtn').addEventListener('click', () => {
+            document.getElementById('checkoutModal').style.display = 'none';
+            document.getElementById('tradeModal').style.display = 'flex';
+          });
+          document.getElementById('payNowBtn').addEventListener('click', () => {
+            const quantity = parseInt(document.getElementById('quantity').value);
+            const price = parseFloat(document.getElementById('orderPrice').value.replace(/,/g, ''));
+            const symbol = currentSymbol;
+            const type = currentTradeType;
+            let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+            transactions.push({
+              symbol: symbol,
+              quantity: quantity,
+              price: price,
+              type: type,
+              date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+            });
+            localStorage.setItem('transactions', JSON.stringify(transactions));
+            let portfolio = JSON.parse(localStorage.getItem('portfolio')) || [];
+            const existingIndex = portfolio.findIndex(item => item.symbol === symbol);
+            if (existingIndex !== -1) {
+              const existing = portfolio[existingIndex];
+              const totalQty = existing.quantity + (type === 'buy' ? quantity : -quantity);
+              if (totalQty === 0) {
+                portfolio.splice(existingIndex, 1);
+              } else {
+                const totalValue = (existing.avgPrice * existing.quantity) + (price * quantity);
+                portfolio[existingIndex] = {
+                  symbol: symbol,
+                  quantity: totalQty,
+                  avgPrice: totalValue / totalQty,
+                  currentPrice: stockData[symbol].price,
+                  pnl: (stockData[symbol].price - (totalValue / totalQty)) * totalQty,
+                  pnlPercent: ((stockData[symbol].price - (totalValue / totalQty)) / (totalValue / totalQty)) * 100
+                };
+              }
+            } else if (type === 'buy') {
+              portfolio.push({
+                symbol: symbol,
+                quantity: quantity,
+                avgPrice: price,
+                currentPrice: stockData[symbol].price,
+                pnl: (stockData[symbol].price - price) * quantity,
+                pnlPercent: ((stockData[symbol].price - price) / price) * 100
+              });
+            }
+            localStorage.setItem('portfolio', JSON.stringify(portfolio));
+            showToast(`Order placed! ${type.charAt(0).toUpperCase() + type.slice(1)} ${quantity} shares of ${symbol}`);
+            document.getElementById('paymentModal').style.display = 'none';
+          });
+          document.getElementById('backToCheckoutBtn').addEventListener('click', () => {
+            document.getElementById('paymentModal').style.display = 'none';
+            document.getElementById('checkoutModal').style.display = 'flex';
+          });
+          // Initialize with first stock
+          updateStockInfo(currentSymbol);
+          loadTradingView(currentSymbol);
+          function loadPortfolio() {
+  const portfolio = JSON.parse(localStorage.getItem('portfolio')) || [];
+  const tableBody = document.getElementById('holdingsTable');
+  tableBody.innerHTML = '';
+  if(portfolio.length === 0) {
+      // Show empty message if any
+  } else {
+      portfolio.forEach(item => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>${item.symbol}</td>
+            <td>${item.quantity}</td>
+            <td>₹${item.avgPrice.toFixed(2)}</td>
+            <td>₹${item.currentPrice.toFixed(2)}</td>
+            <td>₹${(item.currentPrice*item.quantity - item.avgPrice*item.quantity).toFixed(2)}</td>
+            <td>${((item.currentPrice - item.avgPrice)/item.avgPrice*100).toFixed(2)}%</td>
+            <td><!-- Actions --></td>
+          `;
+          tableBody.appendChild(row);
+      });
+  }
+}
+window.addEventListener('DOMContentLoaded', loadPortfolio);
+// After placing order
+localStorage.setItem('portfolio', JSON.stringify(portfolio));
+window.addEventListener('storage', (event) => {
+  if(event.key === 'portfolio') {
+    loadPortfolio(); // reload the portfolio display on portfolio page
+  }
+});
+
+
+        </script>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

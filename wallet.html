@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wallet - Stockify</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+  />
+  <style>
+    body {
+      background: #f3f4f6; /* Tailwind gray-100 */
+      color: #1e293b; /* Tailwind slate-800 */
+      font-family: 'Inter', sans-serif;
+    }
+    .header-bg {
+      background: linear-gradient(90deg, #3b82f6, #2563eb);
+      color: white;
+      box-shadow: 0 4px 10px rgba(59, 130, 246, 0.5);
+    }
+    .btn-primary {
+      background-color: #2563eb;
+      color: white;
+      padding: 0.5rem 1rem;
+      border-radius: 0.5rem;
+      font-weight: 600;
+      transition: background-color 0.3s ease;
+      border: none;
+      width: 100%;
+    }
+    .btn-primary:hover {
+      background-color: #1e40af;
+    }
+    .btn-danger {
+      background-color: #dc2626;
+      color: white;
+      padding: 0.5rem 1rem;
+      border-radius: 0.5rem;
+      font-weight: 600;
+      transition: background-color 0.3s ease;
+      border: none;
+      width: 100%;
+    }
+    .btn-danger:hover {
+      background-color: #b91c1c;
+    }
+    .wallet-card {
+      background: white;
+      border-radius: 1rem;
+      padding: 1.5rem;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 6px 18px rgba(203, 213, 225, 0.3);
+      text-align: center;
+      color: #1e293b;
+    }
+    .rupee-sign::before {
+      content: "₹";
+    }
+    input.form-input {
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.5rem;
+      font-size: 1rem;
+      color: #334155;
+      margin-bottom: 1rem;
+      background-color: #f8fafc;
+      transition: border-color 0.3s ease;
+    }
+    input.form-input:focus {
+      border-color: #2563eb;
+      background-color: white;
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.3);
+    }
+    #transactionHistory > div {
+      border-bottom: 1px solid #e2e8f0;
+      padding: 0.75rem 0;
+      display: flex;
+      justify-content: space-between;
+      color: #475569;
+      font-weight: 600;
+    }
+    #transactionHistory > p {
+      margin: 0;
+      color: #94a3b8;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Header -->
+  <header class="header-bg p-4 flex justify-between items-center max-w-7xl mx-auto">
+    <h1 class="text-2xl font-extrabold">
+      Stockify Wallet
+    </h1>
+    <a href="portfolio.html" class="text-white hover:text-gray-200 flex items-center gap-2 font-semibold">
+      <i class="fas fa-arrow-left"></i> Back to Portfolio
+    </a>
+  </header>
+
+  <main class="max-w-4xl mx-auto p-6 space-y-6">
+    <!-- Wallet Balance -->
+    <section class="wallet-card">
+      <h2 class="text-xl font-semibold mb-2">Wallet Balance</h2>
+      <p id="walletBalance" class="text-4xl font-extrabold rupee-sign">0.00</p>
+    </section>
+
+    <!-- Add / Withdraw Money -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="wallet-card text-left">
+        <h3 class="text-lg font-semibold mb-3">Add Money</h3>
+        <input
+          id="addAmount"
+          type="number"
+          min="1"
+          placeholder="Enter amount"
+          class="form-input"
+        />
+        <button id="addMoneyBtn" class="btn-primary">Add Money</button>
+      </div>
+      <div class="wallet-card text-left">
+        <h3 class="text-lg font-semibold mb-3">Withdraw Money</h3>
+        <input
+          id="withdrawAmount"
+          type="number"
+          min="1"
+          placeholder="Enter amount"
+          class="form-input"
+        />
+        <button id="withdrawMoneyBtn" class="btn-danger">Withdraw Money</button>
+      </div>
+    </section>
+
+    <!-- Transaction History -->
+    <section class="wallet-card">
+      <h3 class="text-lg font-semibold mb-3">Transaction History</h3>
+      <div id="transactionHistory" class="">
+        <p>No transactions yet</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let walletBalance = parseFloat(localStorage.getItem('walletBalance')) || 45670.50;
+    let walletTransactions = JSON.parse(localStorage.getItem('walletTransactions')) || [];
+
+    function updateWalletDisplay() {
+      document.getElementById('walletBalance').textContent = walletBalance.toFixed(2);
+      localStorage.setItem('walletBalance', walletBalance.toString());
+      localStorage.setItem('walletTransactions', JSON.stringify(walletTransactions));
+      renderTransactionHistory();
+    }
+
+    function renderTransactionHistory() {
+      const container = document.getElementById('transactionHistory');
+      container.innerHTML = '';
+      if (walletTransactions.length === 0) {
+        container.innerHTML = `<p>No transactions yet</p>`;
+      } else {
+        walletTransactions.slice().reverse().forEach(tx => {
+          const div = document.createElement('div');
+          div.className = "flex justify-between";
+          div.innerHTML = `
+            <span>${tx.date} - ${tx.type}</span>
+            <span class="rupee-sign">${tx.amount.toFixed(2)}</span>
+          `;
+          container.appendChild(div);
+        });
+      }
+    }
+
+    document.getElementById('addMoneyBtn').addEventListener('click', () => {
+      const amount = parseFloat(document.getElementById('addAmount').value);
+      if (amount > 0) {
+        walletBalance += amount;
+        walletTransactions.push({ type: "Add Money", amount, date: new Date().toLocaleString() });
+        updateWalletDisplay();
+        document.getElementById('addAmount').value = '';
+        alert(`₹${amount.toFixed(2)} added to wallet`);
+      } else {
+        alert("Enter a valid amount");
+      }
+    });
+
+    document.getElementById('withdrawMoneyBtn').addEventListener('click', () => {
+      const amount = parseFloat(document.getElementById('withdrawAmount').value);
+      if (amount > 0 && amount <= walletBalance) {
+        walletBalance -= amount;
+        walletTransactions.push({ type: "Withdraw Money", amount, date: new Date().toLocaleString() });
+        updateWalletDisplay();
+        document.getElementById('withdrawAmount').value = '';
+        alert(`₹${amount.toFixed(2)} withdrawn from wallet`);
+      } else {
+        alert("Invalid amount or insufficient balance");
+      }
+    });
+
+    updateWalletDisplay();
+  </script>
+</body>
+</html>
